@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+sqlalchemy>=2.0
+psycopg2-binary
+pgvector
+python-dotenv
+pwdlib[argon2]
+PyJWT
+email-validator
+python-multipart
+pymupdf
+python-docx
+sentence-transformers
+pytest
+httpx

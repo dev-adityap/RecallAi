@@ -1,101 +1,93 @@
 import { useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import type { FormEvent } from 'react'
+import axios from 'axios'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/auth'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 
-interface AuthErrors {
-  name?: string
-  email?: string
-  password?: string
-  confirmPassword?: string
-}
+function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError<{ detail?: string | Array<{ msg?: string }> }>(error)) {
+    const detail = error.response?.data?.detail
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const successMessage =
-  'Details validated. Account creation will connect to the backend in the next phase.'
+    if (typeof detail === 'string') {
+      return detail
+    }
+
+    if (Array.isArray(detail)) {
+      return detail.map((item) => item.msg ?? 'Invalid request').join('; ')
+    }
+  }
+
+  return fallback
+}
 
 export function RegisterPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [errors, setErrors] = useState<AuthErrors>({})
-  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { register } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  function handleNameChange(event: ChangeEvent<HTMLInputElement>) {
-    setName(event.target.value)
-    if (errors.name) {
-      setErrors((current) => ({ ...current, name: undefined }))
-    }
-    setStatus('')
-  }
+  const from = (
+    location.state as { from?: { pathname: string; search?: string } } | null
+  )?.from
+  const intendedRoute = from
+    ? `${from.pathname}${from.search ?? ''}`
+    : '/dashboard'
 
-  function handleEmailChange(event: ChangeEvent<HTMLInputElement>) {
-    setEmail(event.target.value)
-    if (errors.email) {
-      setErrors((current) => ({ ...current, email: undefined }))
-    }
-    setStatus('')
-  }
-
-  function handlePasswordChange(event: ChangeEvent<HTMLInputElement>) {
-    setPassword(event.target.value)
-    if (errors.password || errors.confirmPassword) {
-      setErrors((current) => ({
-        ...current,
-        password: undefined,
-        confirmPassword: undefined,
-      }))
-    }
-    setStatus('')
-  }
-
-  function handleConfirmPasswordChange(
-    event: ChangeEvent<HTMLInputElement>,
-  ) {
-    setConfirmPassword(event.target.value)
-    if (errors.confirmPassword) {
-      setErrors((current) => ({ ...current, confirmPassword: undefined }))
-    }
-    setStatus('')
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setError('')
 
-    const nextErrors: AuthErrors = {}
+    const nextErrors: string[] = []
 
     if (!name.trim()) {
-      nextErrors.name = 'Full name is required.'
+      nextErrors.push('Full name is required.')
     }
 
     if (!email.trim()) {
-      nextErrors.email = 'Email is required.'
-    } else if (!emailPattern.test(email)) {
-      nextErrors.email = 'Enter a valid email address.'
+      nextErrors.push('Email is required.')
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextErrors.push('Enter a valid email address.')
     }
 
     if (!password) {
-      nextErrors.password = 'Password is required.'
+      nextErrors.push('Password is required.')
     } else if (password.length < 8) {
-      nextErrors.password = 'Use at least 8 characters.'
+      nextErrors.push('Use at least 8 characters.')
     }
 
     if (!confirmPassword) {
-      nextErrors.confirmPassword = 'Please confirm your password.'
+      nextErrors.push('Please confirm your password.')
     } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = 'Passwords do not match.'
+      nextErrors.push('Passwords do not match.')
     }
 
-    setErrors(nextErrors)
-
-    if (Object.keys(nextErrors).length > 0) {
-      setStatus('')
+    if (nextErrors.length > 0) {
+      setError(nextErrors.join(' '))
       return
     }
 
-    setStatus(successMessage)
+    setIsSubmitting(true)
+
+    try {
+      await register(name, email, password)
+      navigate(intendedRoute, { replace: true })
+    } catch (error) {
+      setError(
+        getApiErrorMessage(
+          error,
+          'Unable to create your account. Please try again.',
+        ),
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -120,8 +112,10 @@ export function RegisterPage() {
               autoComplete="name"
               placeholder="Ada Lovelace"
               value={name}
-              onChange={handleNameChange}
-              error={errors.name}
+              onChange={(event) => {
+                setName(event.target.value)
+                setError('')
+              }}
             />
 
             <Input
@@ -130,8 +124,10 @@ export function RegisterPage() {
               autoComplete="email"
               placeholder="you@example.com"
               value={email}
-              onChange={handleEmailChange}
-              error={errors.email}
+              onChange={(event) => {
+                setEmail(event.target.value)
+                setError('')
+              }}
             />
 
             <Input
@@ -140,8 +136,10 @@ export function RegisterPage() {
               autoComplete="new-password"
               placeholder="At least 8 characters"
               value={password}
-              onChange={handlePasswordChange}
-              error={errors.password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                setError('')
+              }}
             />
 
             <Input
@@ -150,22 +148,23 @@ export function RegisterPage() {
               autoComplete="new-password"
               placeholder="Re-enter your password"
               value={confirmPassword}
-              onChange={handleConfirmPasswordChange}
-              error={errors.confirmPassword}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value)
+                setError('')
+              }}
             />
 
-            {status ? (
+            {error ? (
               <div
-                role="status"
-                aria-live="polite"
-                className="rounded-xl border border-black/5 bg-[#f6f7ed] px-3 py-2.5 text-xs leading-5 text-ink/70"
+                role="alert"
+                className="rounded-xl border border-red-500/20 bg-[#f6f7ed] px-3 py-2.5 text-xs leading-5 text-red-600"
               >
-                {status}
+                {error}
               </div>
             ) : null}
 
-            <Button type="submit" className="w-full">
-              Create account
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? 'Creating account...' : 'Create account'}
             </Button>
           </form>
 
@@ -173,6 +172,7 @@ export function RegisterPage() {
             Already have an account?{' '}
             <Link
               to="/login"
+              state={from ? { from } : undefined}
               className="font-medium text-ink underline-offset-4 transition-colors hover:underline"
             >
               Sign in
