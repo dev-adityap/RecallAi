@@ -8,7 +8,9 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { Link, NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/auth'
+import { useDocumentCounts } from '../../hooks/useDocumentCounts'
 import { Logo } from './Logo'
 import { cx } from '../ui/cn'
 
@@ -19,13 +21,27 @@ interface SidebarProps {
 
 const primaryItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/documents', label: 'Documents', icon: FileText, badge: 0 },
+  { to: '/documents', label: 'Documents', icon: FileText, showBadge: true },
   { to: '/chat', label: 'AI Chat', icon: MessageSquare },
   { to: '/upload', label: 'Upload', icon: Upload },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
 export function Sidebar({ open, onClose }: SidebarProps) {
+  const { user, logout } = useAuth()
+  const { total, isLoading, error } = useDocumentCounts()
+  const navigate = useNavigate()
+
+  const displayName = user?.full_name ?? 'Your Workspace'
+  const initials = user?.full_name?.trim().charAt(0).toUpperCase() || 'Y'
+  const email = user?.email
+
+  function handleLogout() {
+    logout()
+    onClose()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <>
       {open ? (
@@ -86,9 +102,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                       )}
                     />
                     <span>{item.label}</span>
-                    {item.badge !== undefined ? (
+                    {item.showBadge ? (
                       <span className="ml-auto min-w-5 rounded-full border border-black/5 bg-white px-2 py-0.5 text-center text-[10px] font-medium text-ink/60">
-                        {item.badge}
+                        {isLoading || error ? '—' : total}
                       </span>
                     ) : null}
                   </>
@@ -117,21 +133,24 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <div className="border-t border-black/5 p-4">
           <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f4f4f4] text-sm font-medium text-ink">
-              Y
+              {initials}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-ink">
-                Your Workspace
+                {displayName}
               </p>
-              <p className="truncate text-xs text-ink/40">Personal workspace</p>
+              <p className="truncate text-xs text-ink/40">
+                {email ?? 'Authenticated session'}
+              </p>
             </div>
-            <Link
-              to="/login"
+            <button
+              type="button"
+              onClick={handleLogout}
               aria-label="Logout"
               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink/40 transition-colors hover:bg-[#f4f4f4] hover:text-ink"
             >
               <LogOut className="h-4 w-4" />
-            </Link>
+            </button>
           </div>
         </div>
       </aside>

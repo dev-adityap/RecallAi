@@ -1,65 +1,66 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import type { FormEvent } from 'react'
+import axios from 'axios'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/auth'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 
-interface AuthErrors {
-  email?: string
-  password?: string
-}
+function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError<{ detail?: string | Array<{ msg?: string }> }>(error)) {
+    const detail = error.response?.data?.detail
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const successMessage =
-  'Credentials validated. Backend authentication will connect in the next phase.'
+    if (typeof detail === 'string') {
+      return detail
+    }
+
+    if (Array.isArray(detail)) {
+      return detail.map((item) => item.msg ?? 'Invalid request').join('; ')
+    }
+  }
+
+  return fallback
+}
 
 export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [errors, setErrors] = useState<AuthErrors>({})
-  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  function handleEmailChange(event: ChangeEvent<HTMLInputElement>) {
-    setEmail(event.target.value)
-    if (errors.email) {
-      setErrors((current) => ({ ...current, email: undefined }))
-    }
-    setStatus('')
-  }
+  const from = (
+    location.state as { from?: { pathname: string; search?: string } } | null
+  )?.from
+  const intendedRoute = from
+    ? `${from.pathname}${from.search ?? ''}`
+    : '/dashboard'
 
-  function handlePasswordChange(event: ChangeEvent<HTMLInputElement>) {
-    setPassword(event.target.value)
-    if (errors.password) {
-      setErrors((current) => ({ ...current, password: undefined }))
-    }
-    setStatus('')
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setError('')
 
-    const nextErrors: AuthErrors = {}
-
-    if (!email.trim()) {
-      nextErrors.email = 'Email is required.'
-    } else if (!emailPattern.test(email)) {
-      nextErrors.email = 'Enter a valid email address.'
-    }
-
-    if (!password) {
-      nextErrors.password = 'Password is required.'
-    }
-
-    setErrors(nextErrors)
-
-    if (Object.keys(nextErrors).length > 0) {
-      setStatus('')
+    if (!email.trim() || !password) {
+      setError('Email and password are required.')
       return
     }
 
-    setStatus(successMessage)
+    setIsSubmitting(true)
+
+    try {
+      await login(email, password)
+      navigate(intendedRoute, { replace: true })
+    } catch (error) {
+      setError(
+        getApiErrorMessage(error, 'Unable to sign in. Please try again.'),
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -85,8 +86,10 @@ export function LoginPage() {
               autoComplete="email"
               placeholder="you@example.com"
               value={email}
-              onChange={handleEmailChange}
-              error={errors.email}
+              onChange={(event) => {
+                setEmail(event.target.value)
+                setError('')
+              }}
             />
 
             <Input
@@ -95,8 +98,10 @@ export function LoginPage() {
               autoComplete="current-password"
               placeholder="Enter your password"
               value={password}
-              onChange={handlePasswordChange}
-              error={errors.password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                setError('')
+              }}
               trailing={
                 <button
                   type="button"
@@ -114,18 +119,17 @@ export function LoginPage() {
               }
             />
 
-            {status ? (
+            {error ? (
               <div
-                role="status"
-                aria-live="polite"
-                className="rounded-xl border border-black/5 bg-[#f6f7ed] px-3 py-2.5 text-xs leading-5 text-ink/70"
+                role="alert"
+                className="rounded-xl border border-red-500/20 bg-[#f6f7ed] px-3 py-2.5 text-xs leading-5 text-red-600"
               >
-                {status}
+                {error}
               </div>
             ) : null}
 
-            <Button type="submit" className="w-full">
-              Sign in
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? 'Signing in...' : 'Sign in'}
             </Button>
           </form>
 
@@ -133,6 +137,7 @@ export function LoginPage() {
             Don&apos;t have an account?{' '}
             <Link
               to="/register"
+              state={from ? { from } : undefined}
               className="font-medium text-ink underline-offset-4 transition-colors hover:underline"
             >
               Create account

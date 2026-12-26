@@ -1,20 +1,13 @@
 import { ArrowRight, ArrowUpRight, Layers, MessageSquare, Upload } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cx } from '../components/ui/cn'
+import { useDocumentCounts } from '../hooks/useDocumentCounts'
+import { listSessions } from '../services/chatService'
+import { getApiErrorMessage } from '../utils/error'
+import type { ChatSession } from '../types'
 
 const days = ['M', 'T', 'W', 'T', 'F']
-
-const kpis = [
-  { value: '0', label: 'Total documents', href: '/documents' },
-  { value: '0', label: 'AI queries asked', href: '/chat' },
-]
-
-const filters = [
-  { label: 'All', count: 0 },
-  { label: 'Ready', count: 0 },
-  { label: 'Processing', count: 0 },
-  { label: 'Failed', count: 0 },
-]
 
 const pipelineSteps = ['Extract', 'Chunk & Embed', 'pgvector']
 
@@ -119,6 +112,73 @@ function IndexingGauge() {
 }
 
 export function DashboardPage() {
+  const { total, statusCounts, isLoading, error, refresh } = useDocumentCounts()
+  const [sessions, setSessions] = useState<ChatSession[]>([])
+  const [isChatLoading, setIsChatLoading] = useState(true)
+  const [chatError, setChatError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    listSessions().then(
+      (value) => {
+        if (cancelled) {
+          return
+        }
+        setSessions(value)
+        setChatError('')
+      },
+      (error: unknown) => {
+        if (cancelled) {
+          return
+        }
+        setChatError(
+          getApiErrorMessage(
+            error,
+            'Unable to load chat conversations.',
+          ),
+        )
+      },
+    ).finally(() => {
+      if (!cancelled) {
+        setIsChatLoading(false)
+      }
+    })
+  }, [])
+
+  const chatMessageCount = sessions.reduce(
+    (total, session) => total + session.message_count,
+    0,
+  )
+
+  const kpis = [
+    {
+      value: isLoading ? '—' : String(total),
+      label: 'Total documents',
+      href: '/documents',
+    },
+    {
+      value: isChatLoading ? '—' : String(sessions.length),
+      label: 'AI conversations',
+      href: '/chat',
+    },
+    {
+      value: isChatLoading ? '—' : String(chatMessageCount),
+      label: 'AI messages',
+      href: '/chat',
+    },
+  ]
+
+  const filters = [
+    { label: 'All', count: isLoading ? '—' : total },
+    { label: 'Ready', count: isLoading ? '—' : statusCounts.ready },
+    {
+      label: 'Processing',
+      count: isLoading ? '—' : statusCounts.processing,
+    },
+    { label: 'Failed', count: isLoading ? '—' : statusCounts.failed },
+  ]
+
   return (
     <div className="bg-canvas">
       <h1 className="sr-only">Dashboard</h1>
@@ -135,24 +195,29 @@ export function DashboardPage() {
             </div>
 
             <div className="lg:col-span-4">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-                {kpis.map((kpi) => (
-                  <Link
-                    key={kpi.label}
-                    to={kpi.href}
-                    className="group flex items-center justify-between rounded-2xl border border-black/5 bg-white p-5 transition-colors hover:border-black/5"
-                  >
-                    <div>
-                      <p className="text-3xl font-semibold tracking-tight text-ink">
-                        {kpi.value}
-                      </p>
-                      <p className="mt-1 text-xs text-ink/60">{kpi.label}</p>
-                    </div>
-                    <ArrowUpRight className="h-4 w-4 text-ink/40 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </Link>
-                ))}
-              </div>
+<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              {kpis.map((kpi) => (
+                <Link
+                  key={kpi.label}
+                  to={kpi.href}
+                  className="group flex items-center justify-between rounded-2xl border border-black/5 bg-white p-5 transition-colors hover:border-black/5"
+                >
+                  <div>
+                    <p className="text-3xl font-semibold tracking-tight text-ink">
+                      {kpi.value}
+                    </p>
+                    <p className="mt-1 text-xs text-ink/60">{kpi.label}</p>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-ink/40 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </Link>
+              ))}
             </div>
+            {chatError ? (
+              <p className="mt-2 text-[11px] leading-5 text-red-600">
+                {chatError}
+              </p>
+            ) : null}
+          </div>
           </div>
         </section>
 
@@ -198,8 +263,20 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            <div className="flex h-full flex-col rounded-3xl border border-dashed border-[#f4f4f4] bg-white p-6">
+          {error ? (
+            <div className="mt-6 rounded-2xl border border-red-500/20 bg-white p-4 text-xs leading-5 text-ink/70">
+              {error}{' '}
+              <button
+                type="button"
+                onClick={refresh}
+                className="font-medium text-ink underline-offset-4 hover:underline"
+              >
+                Retry
+              </button>
+            </div>
+          ) : !isLoading && total === 0 ? (
+            <div className="mt-6 grid gap-4 md:grid-cols-3">
+              <div className="flex h-full flex-col rounded-3xl border border-dashed border-[#f4f4f4] bg-white p-6">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#f4f4f4] text-ink">
                 <Upload className="h-5 w-5" />
               </span>
@@ -264,6 +341,7 @@ export function DashboardPage() {
               </ol>
             </div>
           </div>
+          ) : null}
         </section>
       </div>
     </div>

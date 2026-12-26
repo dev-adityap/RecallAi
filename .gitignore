@@ -1,0 +1,12 @@
+@"
+venv/
+.venv/
+backend/venv/
+backend/uploads/
+__pycache__/
+*.pyc
+.env
+backend/.env
+frontend/.env
+firebase-service-account.json
+"@ | Out-File -FilePath .gitignore -Encoding utf8
