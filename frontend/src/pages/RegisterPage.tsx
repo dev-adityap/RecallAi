@@ -29,9 +29,10 @@ export function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const { register } = useAuth()
+  const { register, loginWithGoogle } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
 
   const from = (
     location.state as { from?: { pathname: string; search?: string } } | null
@@ -87,6 +88,21 @@ export function RegisterPage() {
       )
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  async function handleGoogleLogin() {
+    setError('')
+    setIsGoogleLoading(true)
+
+    try {
+      loginWithGoogle()
+    } catch (error) {
+      setError(
+        getApiErrorMessage(error, 'Unable to sign in with Google.'),
+      )
+    } finally {
+      setIsGoogleLoading(false)
     }
   }
 
@@ -167,6 +183,40 @@ export function RegisterPage() {
               {isSubmitting ? 'Creating account...' : 'Create account'}
             </Button>
           </form>
+
+          <div className="relative my-8">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-black/5 dark:border-white/5" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase tracking-[0.15em] text-ink/40 dark:text-white/40">
+              <span className="px-4 bg-white">or</span>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            className="w-full border border-black/10 dark:border-white/10 bg-white dark:bg-[#1f1f1f] text-ink dark:text-white hover:bg-[#f4f4f4] dark:hover:bg-white/10"
+            disabled={isSubmitting || isGoogleLoading}
+            onClick={handleGoogleLogin}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              className="h-5 w-5"
+              aria-hidden="true"
+            >
+              <path
+                fillRule="evenodd"
+                d="M12 2.04c-3.08 0-5.89 1.52-7.33 3.86l2.68 2.12c0.42-1.13 1.48-1.95 2.72-1.95 1.84 0 3.26 1.57 3.26 3.52 0 0.91-0.36 1.78-0.89 2.38 1.75 0.49 3.61 0.76 5.47 0.76 5.41 0 8.67-3.86 8.67-8.59 0-0.59-0.05-1.14-0.11-1.69l-2.73-1.1c0.08-0.62 0.13-1.25 0.13-1.91 0-2.58-1.43-4.66-3.8-5.52zm0 16.12c-4.12 0-7.46-3.35-7.46-7.47s3.34-7.47 7.46-7.47c2.61 0 4.93 1.36 6.32 3.43l2.55-2.07c-2.14-2.68-5.47-4.18-8.87-4.18-5.82 0-10.56 4.72-10.56 10.53s4.74 10.53 10.56 10.53c4.15 0 7.74-2.24 9.62-5.75l-2.57-2.12c-1.16 2.07-3.45 3.39-5.95 3.39zm-3.82-10.6c-1.19 0-2.16 0.96-2.16 2.14 0 1.19 0.97 2.15 2.17 2.15 1.2 0 2.17-0.97 2.17-2.15 0-1.18-0.97-2.14-2.18-2.14z"
+                clipRule="evenodd"
+              />
+            </svg>
+            Continue with Google
+          </Button>
 
           <p className="mt-5 text-center text-sm text-ink/60">
             Already have an account?{' '}

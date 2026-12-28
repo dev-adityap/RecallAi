@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     rag_top_k: int = 5
     rag_min_similarity: float = 0.25
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
     upload_dir: str = "./uploads"
     max_upload_size_mb: int = 20
     embedding_model_name: str = "all-MiniLM-L6-v2"

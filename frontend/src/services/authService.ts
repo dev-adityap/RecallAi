@@ -22,3 +22,12 @@ export async function getMe(): Promise<User> {
   const { data } = await apiClient.get<User>('/auth/me')
   return data
 }
+
+export async function googleLogin(
+  accessToken: string,
+): Promise<TokenResponse> {
+  const { data } = await apiClient.post<TokenResponse>('/auth/google', {
+    access_token: accessToken,
+  })
+  return data
+}

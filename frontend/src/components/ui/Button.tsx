@@ -16,7 +16,7 @@ const variants: Record<ButtonVariant, string> = {
     'border border-[#f4f4f4] bg-transparent text-ink hover:bg-[#f4f4f4] focus-visible:ring-ink/30',
   ghost: 'text-ink/65 hover:bg-[#f4f4f4] hover:text-ink focus-visible:ring-ink/30',
   danger:
-    'border border-[#f4f4f4] bg-white text-ink hover:bg-[#f4f4f4] focus-visible:ring-ink/30',
+    'border-red-500/30 bg-white text-red-600 hover:border-red-500/40 hover:bg-[#f6f7ed] focus-visible:ring-red-500/30',
 }
 
 const sizes: Record<ButtonSize, string> = {
